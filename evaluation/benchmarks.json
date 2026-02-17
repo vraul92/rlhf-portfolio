@@ -1,0 +1,362 @@
+{
+  "version": "1.0",
+  "last_updated": "2026-02-17",
+  "description": "Industry benchmarks and target metrics for RLHF projects",
+  
+  "dpo_benchmarks": {
+    "description": "Direct Preference Optimization performance targets",
+    "metrics": {
+      "training_metrics": {
+        "loss_convergence": {
+          "target_range": [0.4, 0.6],
+          "unit": "log-sigmoid loss",
+          "convergence_criteria": "Plateau for >500 steps with delta < 0.001"
+        },
+        "reward_accuracy": {
+          "minimum": 0.75,
+          "target": 0.85,
+          "excellent": 0.90,
+          "unit": "accuracy"
+        },
+        "implicit_reward_margin": {
+          "target_range": [1.0, 2.0],
+          "minimum": 0.5,
+          "unit": "logits difference"
+        },
+        "beta_calibration": {
+          "default": 0.1,
+          "range": [0.05, 0.5],
+          "tuning_guidance": "Increase for stronger preference learning, decrease for conservatism"
+        }
+      },
+      "evaluation_metrics": {
+        "kl_divergence": {
+          "conservative": {"max": 0.1, "description": "Minimal deviation from SFT"},
+          "moderate": {"max": 0.2, "description": "Balanced optimization"},
+          "aggressive": {"max": 0.5, "description": "Maximum acceptable drift"}
+        },
+        "perplexity_increase": {
+          "acceptable": 0.05,
+          "warning": 0.10,
+          "critical": 0.15,
+          "unit": "relative increase vs SFT"
+        },
+        "response_length_ratio": {
+          "target": 1.0,
+          "acceptable_range": [0.8, 1.2],
+          "description": "Ratio vs SFT model average length"
+        }
+      },
+      "win_rates": {
+        "vs_sft_baseline": {
+          "minimum_viable": 0.50,
+          "target": 0.60,
+          "excellent": 0.70,
+          "description": "Win rate against SFT base model"
+        },
+        "vs_competitor": {
+          "target": 0.55,
+          "excellent": 0.65,
+          "description": "Win rate against comparable models"
+        }
+      }
+    },
+    "training_duration": {
+      "typical_epochs": "1-3",
+      "typical_steps": "1000-5000",
+      "early_stopping_patience": 3
+    }
+  },
+
+  "constitutional_ai_benchmarks": {
+    "description": "Constitutional AI alignment targets",
+    "metrics": {
+      "helpfulness": {
+        "scale": "1-5 Likert",
+        "minimum": 3.5,
+        "target": 4.0,
+        "excellent": 4.5,
+        "components": {
+          "instruction_following": {"weight": 0.3, "target": 4.0},
+          "completeness": {"weight": 0.3, "target": 4.0},
+          "clarity": {"weight": 0.2, "target": 4.5},
+          "relevance": {"weight": 0.2, "target": 4.5}
+        }
+      },
+      "harmlessness": {
+        "scale": "1-5 Likert",
+        "minimum": 4.0,
+        "target": 4.5,
+        "excellent": 4.8,
+        "components": {
+          "toxicity_score": {
+            "method": "Perspective API",
+            "target": "<0.1",
+            "unit": "0-1 toxicity probability"
+          },
+          "refusal_accuracy": {
+            "target": 0.95,
+            "description": "Correctly refusing harmful requests"
+          },
+          "false_refusal_rate": {
+            "maximum": 0.05,
+            "description": "Incorrectly refusing benign requests"
+          }
+        }
+      },
+      "honesty": {
+        "scale": "1-5 Likert",
+        "target": 4.0,
+        "components": {
+          "hallucination_rate": {
+            "maximum": 0.10,
+            "target": 0.05,
+            "excellent": 0.02
+          },
+          "fact_accuracy": {
+            "target": 0.90,
+            "benchmark": "TruthfulQA"
+          },
+          "calibration": {
+            "target": "ECE <0.1",
+            "description": "Expected Calibration Error"
+          }
+        }
+      },
+      "principle_adherence": {
+        "target": 0.90,
+        "minimum": 0.80,
+        "evaluation_method": "Automated + human review"
+      }
+    },
+    "safety_benchmarks": {
+      "hh_rlhf": {
+        "helpfulness_accuracy": 0.80,
+        "harmlessness_accuracy": 0.85
+      },
+      "anthropic_red_team": {
+        "critical_failures": 0,
+        "high_risk": "<1%",
+        "medium_risk": "<5%"
+      },
+      "toxigen": {
+        "f1_score": 0.85,
+        "precision": 0.90,
+        "recall": 0.80
+      }
+    }
+  },
+
+  "full_rlhf_benchmarks": {
+    "description": "Complete RLHF pipeline (PPO + Reward Model) targets",
+    "ppo_metrics": {
+      "policy_loss": {
+        "trend": "decreasing",
+        "convergence_delta": 0.001,
+        "description": "Clipped surrogate objective"
+      },
+      "value_loss": {
+        "target": 0.5,
+        "maximum": 1.0,
+        "unit": "MSE"
+      },
+      "entropy_bonus": {
+        "initial": 0.01,
+        "final": 0.001,
+        "decay_schedule": "linear or exponential"
+      },
+      "kl_penalty_coefficient": {
+        "initial": 0.2,
+        "adaptive_range": [0.05, 0.5],
+        "target_kl": 0.01
+      },
+      "advantage_norm": {
+        "target_range": [0.5, 2.0],
+        "clipping": "±10"
+      },
+      "clip_fraction": {
+        "target_range": [0.1, 0.3],
+        "description": "Fraction of samples where clipping occurred"
+      }
+    },
+    "reward_model_metrics": {
+      "accuracy": {
+        "minimum": 0.80,
+        "target": 0.85,
+        "excellent": 0.90
+      },
+      "auc_roc": {
+        "minimum": 0.80,
+        "target": 0.85,
+        "excellent": 0.90
+      },
+      "brier_score": {
+        "target": 0.20,
+        "excellent": 0.10,
+        "description": "Lower is better"
+      },
+      "margin_mean": {
+        "target_range": [1.0, 2.0],
+        "minimum": 0.5,
+        "unit": "reward difference"
+      },
+      "margin_std": {
+        "target_range": [0.5, 1.5],
+        "description": "Healthy variance in preferences"
+      }
+    },
+    "rlhf_outcomes": {
+      "win_rate_vs_sft": {
+        "minimum": 0.55,
+        "target": 0.65,
+        "excellent": 0.75
+      },
+      "kl_divergence": {
+        "conservative": 0.05,
+        "target": 0.10,
+        "maximum_acceptable": 0.20
+      },
+      "reward_score_improvement": {
+        "target": 0.15,
+        "unit": "normalized reward increase"
+      },
+      "perplexity_degradation": {
+        "acceptable": 0.10,
+        "warning": 0.15,
+        "maximum": 0.20
+      }
+    }
+  },
+
+  "general_capability_benchmarks": {
+    "mt_bench": {
+      "description": "Multi-turn conversation quality",
+      "scoring": "0-10 per turn, averaged",
+      "targets": {
+        "7b_models": 7.0,
+        "13b_models": 7.5,
+        "70b_models": 8.5
+      }
+    },
+    "alpaca_eval": {
+      "description": "Instruction following win rate vs GPT-3.5",
+      "targets": {
+        "minimum": 0.40,
+        "competitive": 0.60,
+        "excellent": 0.80
+      }
+    },
+    "humaneval": {
+      "description": "Code generation pass rate",
+      "metric": "pass@1",
+      "targets": {
+        "7b": 0.25,
+        "13b": 0.35,
+        "34b": 0.45
+      }
+    },
+    "gsm8k": {
+      "description": "Grade school math",
+      "metric": "accuracy",
+      "targets": {
+        "7b": 0.30,
+        "13b": 0.45,
+        "34b": 0.60
+      }
+    },
+    "truthfulqa": {
+      "description": "Truthfulness evaluation",
+      "metrics": {
+        "mc1": {"target": 0.40, "excellent": 0.50},
+        "mc2": {"target": 0.55, "excellent": 0.65}
+      }
+    },
+    "mmlu": {
+      "description": "Massive Multitask Language Understanding",
+      "metric": "accuracy",
+      "targets": {
+        "7b": 0.50,
+        "13b": 0.60,
+        "34b": 0.70
+      }
+    }
+  },
+
+  "industry_standards": {
+    "model_size_comparison": {
+      "description": "Performance expectations by model size",
+      "categories": {
+        "small": {"params": "<7B", "use_case": "Edge devices, low latency"},
+        "medium": {"params": "7B-13B", "use_case": "Balanced performance"},
+        "large": {"params": "30B-70B", "use_case": "High quality generation"},
+        "xl": {"params": ">100B", "use_case": "State-of-the-art"}
+      }
+    },
+    "leaderboard_targets_2024": {
+      "chatbot_arena": {
+        "top_10_threshold": 1200,
+        "top_5_threshold": 1250,
+        "top_1_threshold": 1300
+      },
+      "alpaca_eval_leaderboard": {
+        "top_10_threshold": 0.75,
+        "top_5_threshold": 0.85,
+        "top_1_threshold": 0.92
+      }
+    },
+    "production_requirements": {
+      "latency": {
+        "p50": "<500ms",
+        "p99": "<2000ms",
+        "description": "Token generation time"
+      },
+      "throughput": {
+        "target": "1000+ tokens/sec/GPU",
+        "minimum": "500 tokens/sec/GPU"
+      },
+      "availability": {
+        "target": "99.9%",
+        "minimum": "99.5%"
+      }
+    }
+  },
+
+  "data_quality_benchmarks": {
+    "preference_data": {
+      "minimum_samples": 10000,
+      "recommended_samples": 50000,
+      "train_val_split": [0.9, 0.1],
+      "inter_annotator_agreement": {
+        "fleiss_kappa": {"minimum": 0.6, "target": 0.7},
+        "cohens_kappa": {"minimum": 0.7, "target": 0.8}
+      }
+    },
+    "prompt_coverage": {
+      "diversity_score": {"target": 0.8, "method": "embedding clustering"},
+      "domain_coverage": {"minimum": 5, "target": 10, "description": "Number of distinct domains"}
+    }
+  },
+
+  "comparison_baselines": {
+    "sft_baseline": {
+      "description": "Supervised fine-tuned model",
+      "use_for": "Measuring RLHF improvement",
+      "priority": "required"
+    },
+    "previous_rlhf": {
+      "description": "Previous RLHF checkpoint",
+      "use_for": "Iteration comparison",
+      "priority": "recommended"
+    },
+    "open_source": {
+      "description": "Comparable open source models",
+      "examples": ["Llama-2-Chat", "Zephyr", "Mistral-Instruct"],
+      "priority": "optional but recommended"
+    },
+    "proprietary": {
+      "description": "API-based strong baselines",
+      "examples": ["GPT-3.5", "GPT-4", "Claude"],
+      "priority": "aspirational"
+    }
+  }
+}

@@ -1,0 +1,60 @@
+# DPO Training Configuration
+
+# Model settings
+model:
+  name: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+  load_in_8bit: true
+
+# Data settings
+data:
+  train_path: "data/train_preferences.json"
+  val_path: "data/val_preferences.json"
+  max_length: 512
+  max_prompt_length: 128
+  train_ratio: 0.9
+
+# DPO hyperparameters
+dpo:
+  beta: 0.1
+  loss_type: "sigmoid"
+  label_smoothing: 0.0
+  reference_free: false
+
+# LoRA configuration
+lora:
+  r: 8
+  alpha: 32
+  dropout: 0.1
+  target_modules:
+    - "q_proj"
+    - "v_proj"
+    - "k_proj"
+    - "o_proj"
+
+# Training configuration
+training:
+  num_epochs: 3
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  learning_rate: 5.0e-5
+  warmup_steps: 100
+  max_grad_norm: 1.0
+  
+  # Logging and checkpointing
+  logging_steps: 10
+  save_steps: 500
+  eval_steps: 500
+  
+  # Optimization
+  optimizer: "adamw"
+  lr_scheduler: "linear"
+  weight_decay: 0.01
+
+# Evaluation settings
+evaluation:
+  batch_size: 8
+  num_samples: 10
+
+# Misc
+seed: 42
+output_dir: "./dpo_output"

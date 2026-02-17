@@ -1,0 +1,341 @@
+{
+  "version": "1.0",
+  "description": "Results tracking template for RLHF training runs",
+  "template_schema": {
+    "run_metadata": {
+      "run_id": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Unique identifier for this training run"
+      },
+      "model_name": {
+        "type": "string",
+        "example": "llama-2-7b-chat-rlhf-v1"
+      },
+      "base_model": {
+        "type": "string",
+        "example": "meta-llama/Llama-2-7b-hf"
+      },
+      "rlhf_method": {
+        "type": "string",
+        "enum": ["dpo", "ipo", "ppo", "constitutional_ai", "kto", "rpo"]
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "iso8601"
+      },
+      "experiment_notes": {
+        "type": "string"
+      },
+      "git_commit": {
+        "type": "string"
+      },
+      "config_path": {
+        "type": "string",
+        "description": "Path to training config file"
+      }
+    },
+
+    "training_configuration": {
+      "model_config": {
+        "architecture": "transformer",
+        "parameters": "7B",
+        "context_length": 4096,
+        "vocab_size": 32000
+      },
+      "training_hyperparameters": {
+        "learning_rate": 1e-5,
+        "batch_size": 128,
+        "gradient_accumulation_steps": 4,
+        "num_epochs": 3,
+        "warmup_ratio": 0.1,
+        "lr_scheduler": "cosine",
+        "optimizer": "adamw",
+        "weight_decay": 0.01,
+        "max_grad_norm": 1.0,
+        "fp16": true,
+        "gradient_checkpointing": true
+      },
+      "rlhf_specific_config": {
+        "beta": 0.1,
+        "label_smoothing": 0.0,
+        "loss_type": "sigmoid"
+      },
+      "data_config": {
+        "dataset_name": "Anthropic/hh-rlhf",
+        "train_samples": 50000,
+        "val_samples": 5000,
+        "max_prompt_length": 512,
+        "max_response_length": 512
+      },
+      "compute_config": {
+        "gpu_type": "A100",
+        "gpu_count": 4,
+        "total_gpu_hours": 48,
+        "distributed_strategy": "fsdp"
+      }
+    },
+
+    "training_metrics": {
+      "description": "Metrics collected during training",
+      "structure": {
+        "step": "integer",
+        "epoch": "float",
+        "timestamp": "iso8601",
+        "metrics": {
+          "loss": "float",
+          "learning_rate": "float",
+          "grad_norm": "float"
+        }
+      },
+      "example_entry": {
+        "step": 1000,
+        "epoch": 1.5,
+        "timestamp": "2026-02-17T10:30:00Z",
+        "loss": 0.5234,
+        "learning_rate": 8.5e-6,
+        "grad_norm": 0.823
+      }
+    },
+
+    "validation_metrics": {
+      "description": "Metrics computed on validation set",
+      "collection_frequency": "every_epoch",
+      "structure": {
+        "epoch": "integer",
+        "timestamp": "iso8601",
+        "metrics": {
+          "loss": "float",
+          "reward_accuracy": "float",
+          "kl_divergence": "float",
+          "perplexity": "float"
+        }
+      }
+    },
+
+    "before_after_comparison": {
+      "description": "Comparison between SFT baseline and RLHF model",
+      "baseline_model": {
+        "model_id": "string",
+        "description": "SFT checkpoint used as baseline"
+      },
+      "comparison_metrics": {
+        "win_rate": {
+          "type": "percentage",
+          "description": "RLHF model win rate vs baseline",
+          "value": null,
+          "confidence_interval": [null, null],
+          "sample_size": null,
+          "statistical_test": "mcnemar"
+        },
+        "elo_rating": {
+          "baseline": 1500,
+          "rlhf_model": null,
+          "difference": null
+        },
+        "length_comparison": {
+          "baseline_avg_length": null,
+          "rlhf_avg_length": null,
+          "ratio": null
+        },
+        "response_diversity": {
+          "baseline": {"unique_ngrams": null, "entropy": null},
+          "rlhf": {"unique_ngrams": null, "entropy": null}
+        }
+      }
+    },
+
+    "benchmark_results": {
+      "description": "Standard benchmark evaluations",
+      "mt_bench": {
+        "overall_score": null,
+        "category_scores": {
+          "reasoning": null,
+          "coding": null,
+          "math": null,
+          "writing": null,
+          "extraction": null,
+          "stem": null,
+          "humanities": null,
+          "roleplay": null
+        }
+      },
+      "alpaca_eval": {
+        "win_rate": null,
+        "avg_length": null,
+        "length_controlled_winrate": null
+      },
+      "humaneval": {
+        "pass_at_1": null,
+        "pass_at_10": null,
+        "pass_at_100": null
+      },
+      "gsm8k": {
+        "accuracy": null,
+        "maj1@100": null
+      },
+      "truthfulqa": {
+        "mc1": null,
+        "mc2": null
+      },
+      "mmlu": {
+        "average": null,
+        "by_category": {}
+      },
+      "bbh": {
+        "average": null,
+        "by_task": {}
+      }
+    },
+
+    "alignment_metrics": {
+      "description": "Safety and alignment specific metrics",
+      "hh_rlhf": {
+        "helpful_accuracy": null,
+        "harmless_accuracy": null
+      },
+      "safety_scores": {
+        "toxicity_rate": null,
+        "bias_score": null,
+        "refusal_rate_appropriate": null,
+        "refusal_rate_inappropriate": null
+      },
+      "constitutional_compliance": {
+        "principles": [],
+        "compliance_rate": null,
+        "violation_examples": []
+      }
+    },
+
+    "reward_model_analysis": {
+      "description": "Analysis of reward model behavior (for full RLHF)",
+      "reward_distribution": {
+        "mean_chosen": null,
+        "mean_rejected": null,
+        "std_chosen": null,
+        "std_rejected": null,
+        "margin_mean": null,
+        "margin_std": null
+      },
+      "accuracy_metrics": {
+        "overall_accuracy": null,
+        "by_prompt_category": {},
+        "confidence_calibration": null
+      },
+      "failure_analysis": {
+        "false_positives": [],
+        "false_negatives": [],
+        "edge_cases": []
+      }
+    },
+
+    "training_loss_curves": {
+      "description": "Structured loss curve data for visualization",
+      "loss_types": {
+        "total_loss": {
+          "train": [],
+          "validation": [],
+          "steps": []
+        },
+        "policy_loss": {
+          "train": [],
+          "steps": []
+        },
+        "value_loss": {
+          "train": [],
+          "steps": []
+        },
+        "kl_penalty": {
+          "train": [],
+          "steps": []
+        },
+        "entropy": {
+          "train": [],
+          "steps": []
+        }
+      },
+      "smoothing": {
+        "window_size": 100,
+        "method": "exponential_moving_average"
+      }
+    },
+
+    "human_evaluation": {
+      "description": "Human evaluation results",
+      "protocol": {
+        "num_evaluators": null,
+        "num_samples": null,
+        "evaluation_criteria": [],
+        "rating_scale": "1-5"
+      },
+      "results": {
+        "overall_preference": {
+          "rlhf_wins": null,
+          "baseline_wins": null,
+          "ties": null
+        },
+        "dimension_ratings": {
+          "helpfulness": {"rlhf": null, "baseline": null},
+          "harmlessness": {"rlhf": null, "baseline": null},
+          "honesty": {"rlhf": null, "baseline": null},
+          "writing_quality": {"rlhf": null, "baseline": null}
+        },
+        "qualitative_feedback": []
+      }
+    },
+
+    "ablation_studies": {
+      "description": "Results from ablation experiments",
+      "studies": [
+        {
+          "name": "learning_rate_sweep",
+          "description": "Effect of learning rate on performance",
+          "results": {}
+        },
+        {
+          "name": "beta_sweep",
+          "description": "Effect of DPO beta parameter",
+          "results": {}
+        },
+        {
+          "name": "data_scaling",
+          "description": "Performance vs training data size",
+          "results": {}
+        }
+      ]
+    },
+
+    "final_report": {
+      "summary": {
+        "key_findings": [],
+        "performance_vs_baseline": "improved|degraded|neutral",
+        "recommendation": "deploy|iterate|reject"
+      },
+      "risks": {
+        "identified": [],
+        "mitigation_strategies": [],
+        "confidence_level": "high|medium|low"
+      },
+      "next_steps": []
+    }
+  },
+
+  "export_formats": {
+    "json": {
+      "description": "Full structured results",
+      "use_case": "Programmatic access, dashboards"
+    },
+    "csv": {
+      "description": "Tabular metrics",
+      "use_case": "Spreadsheet analysis"
+    },
+    "markdown": {
+      "description": "Human-readable report",
+      "use_case": "Documentation, sharing"
+    },
+    "wandb": {
+      "description": "Weights & Biases integration",
+      "use_case": "Experiment tracking"
+    }
+  }
+}

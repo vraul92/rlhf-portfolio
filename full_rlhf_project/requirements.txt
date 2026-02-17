@@ -1,0 +1,40 @@
+# Full RLHF Pipeline Requirements
+
+# Core ML
+torch>=2.1.0
+transformers>=4.35.0
+accelerate>=0.24.0
+
+# LoRA
+peft>=0.6.0
+bitsandbytes>=0.41.0
+
+# Training
+trl>=0.7.0
+datasets>=2.14.0
+
+# RL/PPO
+# Note: We'll implement PPO ourselves for educational purposes
+numpy>=1.24.0
+scipy>=1.11.0
+
+# Web UI
+gradio>=4.0.0
+fastapi>=0.104.0
+uvicorn>=0.24.0
+
+# Utilities
+tqdm>=4.66.0
+pyyaml>=6.0.1
+pandas>=2.0.0
+
+# Logging
+wandb>=0.15.0
+tensorboard>=2.15.0
+
+# Type checking
+mypy>=1.7.0
+
+# Development
+pytest>=7.4.0
+black>=23.0.0

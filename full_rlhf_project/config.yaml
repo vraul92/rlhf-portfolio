@@ -1,0 +1,42 @@
+# Full RLHF Pipeline Configuration
+
+# Stage 1: SFT
+sft:
+  model_name: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+  output_dir: "./sft_output"
+  num_epochs: 3
+  batch_size: 4
+  learning_rate: 2.0e-5
+  max_length: 512
+  lora_r: 16
+  warmup_steps: 100
+
+# Stage 2: Reward Model
+reward_model:
+  output_dir: "./reward_model_output"
+  num_epochs: 2
+  batch_size: 4
+  learning_rate: 1.0e-5
+  max_length: 512
+  lora_r: 8
+
+# Stage 3: PPO
+ppo:
+  output_dir: "./ppo_output"
+  num_epochs: 4
+  batch_size: 4
+  ppo_epochs: 4
+  learning_rate: 1.0e-5
+  clip_epsilon: 0.2
+  kl_penalty: 0.2
+  max_response_length: 256
+  temperature: 1.0
+
+# Data paths
+data:
+  sft_data: "./data/sft_data.json"
+  preference_data: "./data/preferences.json"
+  rl_prompts: "./data/rl_prompts.json"
+
+# Training
+seed: 42

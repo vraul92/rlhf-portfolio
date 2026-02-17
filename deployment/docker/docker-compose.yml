@@ -1,0 +1,175 @@
+version: '3.8'
+
+services:
+  # DPO Training Service
+  dpo-service:
+    build:
+      context: ../../dpo_project
+      dockerfile: ../deployment/docker/Dockerfile.dpo
+      target: production
+    image: rlhf/dpo:latest
+    container_name: dpo-training
+    runtime: nvidia
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTHONUNBUFFERED=1
+      - WANDB_API_KEY=${WANDB_API_KEY:-}
+      - HF_TOKEN=${HF_TOKEN:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - dpo-data:/app/data
+      - dpo-models:/app/models
+      - dpo-output:/app/output
+      - huggingface-cache:/app/.cache/huggingface
+    ports:
+      - "7860:7860"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - rlhf-network
+    restart: unless-stopped
+
+  # Constitutional AI Service
+  cai-service:
+    build:
+      context: ../../constitutional_ai_project
+      dockerfile: ../deployment/docker/Dockerfile.cai
+      target: production
+    image: rlhf/cai:latest
+    container_name: cai-training
+    runtime: nvidia
+    environment:
+      - CUDA_VISIBLE_DEVICES=1
+      - PYTHONUNBUFFERED=1
+      - WANDB_API_KEY=${WANDB_API_KEY:-}
+      - HF_TOKEN=${HF_TOKEN:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - cai-data:/app/data
+      - cai-models:/app/models
+      - cai-output:/app/output
+      - huggingface-cache:/app/.cache/huggingface
+    ports:
+      - "7861:7860"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - rlhf-network
+    restart: unless-stopped
+
+  # Full RLHF Service
+  rlhf-service:
+    build:
+      context: ../../full_rlhf_project
+      dockerfile: ../deployment/docker/Dockerfile.rlhf
+      target: production
+    image: rlhf/full-rlhf:latest
+    container_name: rlhf-training
+    runtime: nvidia
+    environment:
+      - CUDA_VISIBLE_DEVICES=2
+      - PYTHONUNBUFFERED=1
+      - WANDB_API_KEY=${WANDB_API_KEY:-}
+      - HF_TOKEN=${HF_TOKEN:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - rlhf-data:/app/data
+      - rlhf-models:/app/models
+      - rlhf-output:/app/output
+      - huggingface-cache:/app/.cache/huggingface
+    ports:
+      - "7862:7860"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - rlhf-network
+    restart: unless-stopped
+
+  # Prometheus Monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: rlhf-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - rlhf-network
+    restart: unless-stopped
+
+  # Grafana Dashboard
+  grafana:
+    image: grafana/grafana:latest
+    container_name: rlhf-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_INSTALL_PLUGINS=grafana-clock-panel,grafana-simple-json-datasource
+    volumes:
+      - ../monitoring/grafana-dashboard.json:/var/lib/grafana/dashboards/rlhf-dashboard.json:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - rlhf-network
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  dpo-data:
+  dpo-models:
+  dpo-output:
+  cai-data:
+  cai-models:
+  cai-output:
+  rlhf-data:
+  rlhf-models:
+  rlhf-output:
+  huggingface-cache:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  rlhf-network:
+    driver: bridge

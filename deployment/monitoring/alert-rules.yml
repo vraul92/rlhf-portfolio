@@ -1,0 +1,93 @@
+groups:
+  - name: rlhf_alerts
+    interval: 30s
+    rules:
+      # High GPU Memory Usage
+      - alert: HighGPUMemoryUsage
+        expr: DCGM_FI_DEV_FB_USED / DCGM_FI_DEV_FB_FREE > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High GPU Memory Usage"
+          description: "GPU {{ $labels.gpu }} memory usage is above 90% for more than 5 minutes"
+
+      # GPU Temperature
+      - alert: HighGPUTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP > 85
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High GPU Temperature"
+          description: "GPU {{ $labels.gpu }} temperature is above 85°C"
+
+      # Training Process Down
+      - alert: TrainingProcessDown
+        expr: up{job=~"dpo-service|cai-service|rlhf-service"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Training Service Down"
+          description: "Training service {{ $labels.job }} is down"
+
+      # High Memory Usage
+      - alert: HighMemoryUsage
+        expr: (container_memory_usage_bytes / container_spec_memory_limit_bytes) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Memory Usage"
+          description: "Container {{ $labels.name }} is using more than 85% of memory limit"
+
+      # High CPU Usage
+      - alert: HighCPUUsage
+        expr: rate(container_cpu_usage_seconds_total[5m]) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU Usage"
+          description: "Container {{ $labels.name }} CPU usage is above 80%"
+
+      # Disk Space
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Low Disk Space"
+          description: "Disk space on {{ $labels.device }} is below 10%"
+
+      # Training Stalled
+      - alert: TrainingStalled
+        expr: increase(training_steps_total[10m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Training May Be Stalled"
+          description: "No training progress in the last 10 minutes"
+
+      # Loss Explosion
+      - alert: LossExplosion
+        expr: training_loss > 100
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Loss Explosion Detected"
+          description: "Training loss has exploded to {{ $value }}"
+
+      # Prometheus Target Down
+      - alert: PrometheusTargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus Target Down"
+          description: "Target {{ $labels.instance }} of job {{ $labels.job }} is down"

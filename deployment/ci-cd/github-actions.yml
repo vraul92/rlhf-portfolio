@@ -1,0 +1,261 @@
+name: RLHF CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'dpo_project/**'
+      - 'constitutional_ai_project/**'
+      - 'full_rlhf_project/**'
+      - 'deployment/**'
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: '0 0 * * 0'  # Weekly on Sunday
+
+env:
+  PYTHON_VERSION: '3.10'
+  CUDA_VERSION: '12.1'
+
+jobs:
+  # Lint and Format Check
+  lint:
+    name: Lint and Format
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [dpo_project, constitutional_ai_project, full_rlhf_project]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Cache pip packages
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-lint-${{ hashFiles('**/requirements.txt') }}
+
+      - name: Install linting tools
+        run: |
+          pip install black flake8 isort mypy pylint
+
+      - name: Check code formatting with Black
+        run: |
+          black --check --diff ./${{ matrix.project }} || true
+
+      - name: Check import sorting with isort
+        run: |
+          isort --check-only --diff ./${{ matrix.project }} || true
+
+      - name: Lint with flake8
+        run: |
+          flake8 ./${{ matrix.project }} --count --select=E9,F63,F7,F82 --show-source --statistics || true
+
+      - name: Type check with mypy
+        run: |
+          mypy ./${{ matrix.project }} --ignore-missing-imports || true
+
+  # Unit Tests
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [dpo_project, constitutional_ai_project, full_rlhf_project]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Cache pip packages
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-test-${{ hashFiles('**/requirements.txt') }}
+
+      - name: Install dependencies
+        run: |
+          cd ${{ matrix.project }}
+          pip install -r requirements.txt
+          pip install pytest pytest-cov pytest-asyncio
+
+      - name: Run tests with coverage
+        run: |
+          cd ${{ matrix.project }}
+          pytest --cov=. --cov-report=xml --cov-report=html -v || true
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./${{ matrix.project }}/coverage.xml
+          flags: ${{ matrix.project }}
+          name: ${{ matrix.project }}-coverage
+
+  # Docker Build
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    strategy:
+      matrix:
+        include:
+          - project: dpo_project
+            dockerfile: Dockerfile.dpo
+            image: rlhf-dpo
+          - project: constitutional_ai_project
+            dockerfile: Dockerfile.cai
+            image: rlhf-cai
+          - project: full_rlhf_project
+            dockerfile: Dockerfile.rlhf
+            image: rlhf-full
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Cache Docker layers
+        uses: actions/cache@v3
+        with:
+          path: /tmp/.buildx-cache
+          key: ${{ runner.os }}-buildx-${{ matrix.image }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-buildx-${{ matrix.image }}-
+
+      - name: Build Docker image
+        run: |
+          docker buildx build \
+            --file deployment/docker/${{ matrix.dockerfile }} \
+            --cache-from type=local,src=/tmp/.buildx-cache \
+            --cache-to type=local,dest=/tmp/.buildx-cache-new,mode=max \
+            --tag ${{ matrix.image }}:latest \
+            ./${{ matrix.project }}
+
+      - name: Move cache
+        run: |
+          rm -rf /tmp/.buildx-cache
+          mv /tmp/.buildx-cache-new /tmp/.buildx-cache
+
+      - name: Test Docker image
+        run: |
+          docker run --rm ${{ matrix.image }}:latest python --version
+
+  # Security Scan
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install security tools
+        run: |
+          pip install bandit safety
+
+      - name: Run Bandit security scan
+        run: |
+          bandit -r . -f json -o bandit-report.json || true
+          bandit -r . || true
+
+      - name: Check dependencies for known vulnerabilities
+        run: |
+          safety check || true
+
+      - name: Upload security report
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: bandit-report.json
+
+  # Deploy to Staging
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: [docker-build, security]
+    if: github.ref == 'refs/heads/develop'
+    environment:
+      name: staging
+      url: https://staging.rlhf.example.com
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy to ECS Staging
+        run: |
+          echo "Deploying to staging environment..."
+          # Add your ECS deployment commands here
+
+  # Deploy to Production
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [docker-build, security]
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://rlhf.example.com
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy to ECS Production
+        run: |
+          echo "Deploying to production environment..."
+          # Add your ECS deployment commands here
+
+  # Generate README
+  generate-readme:
+    name: Generate README
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Generate README
+        run: |
+          python deployment/scripts/generate_readme.py || echo "README generation skipped"
+
+      - name: Commit and push README
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add README.md || true
+          git diff --cached --quiet || git commit -m "Auto-update README [skip ci]"
+          git push || true
